@@ -3,7 +3,7 @@
 #
 BUILD = DEBUG
 
-HV3_POLIPO = C:\Users\billa\Downloads\hv3_polipo.exe
+HV3_POLIPO = /home/billa/polipo/hv3_polipo.exe
 
 ##### Version of and path to the Tcl installation to use.
 #
@@ -55,7 +55,10 @@ STRIP_RELEASE = strip
 STRIP_DEBUG = true
 STRIP = $(STRIP_$(BUILD))
 
-STARKITRT = /home/billa/work/tclkitsh-win32.upx.exe
+# NOTE: This must be a 64-bit tclkit. The /mingw64 toolchain configured
+#     below builds a x86-64 libTkhtml3.0.dll, which a 32-bit runtime
+#     cannot load (hv3-win32.exe would start and exit immediately).
+STARKITRT = /home/billa/tclkit-win64-8.6.3.exe
 MKSTARKIT = $(STARKITRT) /home/billa/sdx.kit wrap
 
 ##### Javascript library - libquickjs.a
@@ -69,11 +72,15 @@ JSFLAGS = -I/home/billa/quickjs
 # End of configuration section.
 ###########################################################################
 
-default: binaries
+default: binaries hwish
 
 hv3-win32.exe: hv3_img.kit
 	cp $(STARKITRT) starkit_runtime
-	$(MKSTARKIT) hv3_img.bin -runtime ./starkit_runtime
+	rm -f hv3_img.bin
+	timeout -k 10 20 $(MKSTARKIT) hv3_img.bin -runtime ./starkit_runtime > sdx_wrap.log 2>&1 || true
+	@grep -q "updates applied" sdx_wrap.log || { echo "ERROR: sdx wrap failed" >&2 ; cat sdx_wrap.log >&2 ; exit 1 ; }
+	@cat sdx_wrap.log
+	@test -s hv3_img.bin
 	mv hv3_img.bin hv3-win32.exe
 	chmod 644 hv3-win32.exe
 
