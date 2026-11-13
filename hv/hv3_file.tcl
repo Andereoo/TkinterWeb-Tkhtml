@@ -184,11 +184,16 @@ proc request_file {downloadHandle} {
     set authority [$uri_obj authority]
     $uri_obj destroy
 
-    set filename $path
-    if {$::tcl_platform(platform) eq "windows" && $authority ne ""} {
-        set filename "$authority:$path"
+    if {$::tcl_platform(platform) eq "windows"} {
+		if {$authority ne ""} {
+			set filename "$authority:$path"
+		} else {
+			regsub {^/([A-Za-z]:)} $path {\1} filename
+		}
+    } else {
+	    set filename $path
     }
-    
+
     set data ""
     if {[file readable $filename]} {
         if {[file isdirectory $filename]} {
