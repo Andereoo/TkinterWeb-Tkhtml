@@ -109,15 +109,19 @@ hv3_img.vfs: binaries
 	if test -d $(TCL)/lib/*tls*/ ; then \
 	  cp -R $(TCL)/lib/*tls* ./hv3_img.vfs/lib ; \
 	fi
+	rm -rf ./hv3_img.vfs/lib/*tls*/html
 	if test -d $(TCL)/lib/tcl8.5/encoding/ ; then    \
           mkdir -p ./hv3_img.vfs/lib/tcl8.5/encoding ;   \
 	  for a in $(ENCODINGS) ; do                     \
 	    cp -R $(TCL)/lib/tcl8.5/encoding/$$a.enc ./hv3_img.vfs/lib/tcl8.5/encoding ; \
 	  done \
 	fi
-	if test -d $(TCL)/lib/*sqlite3*/ ; then \
-	  cp -R $(TCL)/lib/*sqlite3* ./hv3_img.vfs/lib ; \
-	fi
+	# Copy package directories only. The plain pattern also matched
+	# libsqlite3.a and libsqlite3.dll.a - link-time artifacts that are
+	# never loaded at runtime (~2 MB of dead weight).
+	for dbdir in $(TCL)/lib/*sqlite3*/ ; do \
+	  if test -d "$$dbdir" ; then cp -R "$$dbdir" ./hv3_img.vfs/lib ; fi ; \
+	done
 	if test -d tclqjs0.1/ ; then \
 	  cp -R tclqjs0.1/ ./hv3_img.vfs/lib ; \
 	fi
@@ -143,15 +147,23 @@ hv3.vfs: binaries
 	cp $(HV3_POLIPO) ./hv3.vfs/
 	touch hv3.vfs
 
+# NOTE: The tclkit runtime sometimes fails to exit after sdx has written
+#     its output, hanging make forever. Run sdx under a timeout and use
+#     sdx's own completion message to decide whether the wrap succeeded.
 hv3_img.kit: hv3_img.vfs
-	$(MKSTARKIT) hv3_img.kit
+	rm -f hv3_img.kit
+	timeout -k 10 20 $(MKSTARKIT) hv3_img.kit > sdx_wrap.log 2>&1 || true
+	@grep -q "updates applied" sdx_wrap.log || { echo "ERROR: sdx wrap failed" >&2 ; cat sdx_wrap.log >&2 ; exit 1 ; }
+	@cat sdx_wrap.log
+	@test -s hv3_img.kit
 
 hv3.kit: hv3.vfs
 	$(MKSTARKIT) hv3.kit
 
 clean:
-	rm -f *.o *.so *.dll htmldefaultstyle.c cssprop.c cssprop.h htmltokens.c htmltokens.h
-	rm -rf tclqjs0.1
+	rm -f *.o *.so *.dll *.exe *.tm *.kit
+	rm -f htmldefaultstyle.c cssprop.c cssprop.h htmltokens.c htmltokens.h
+	rm -rf tclqjs0.1 *.vfs
 
 website: 
 	mkdir -p www
