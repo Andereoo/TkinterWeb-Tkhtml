@@ -282,6 +282,7 @@ snit::type ::hv3::config {
         $path add checkbutton -label $label -variable $var -command $cmd
       }
     }
+	# Where the ECMAscript option is faded/dimmed if Tclqjs isn't available
     if {[info commands ::qjs::interp] eq ""} {
       $path entryconfigure end -state disabled
     }

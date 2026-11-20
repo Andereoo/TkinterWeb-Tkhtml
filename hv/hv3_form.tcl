@@ -15,8 +15,11 @@ namespace eval hv3 { set {version($Id: hv3_form.tcl,v 1.99 2008/03/03 10:29:00 d
 # Todo: Puppy linux has this (combobox) packaged already. Should use 
 # this fact to reduce installation footprint size on that platform.
 #
-if {![catch {package require combobox}]} {
-	catch {source [file join [file dirname [info script]] combobox.tcl]}
+if {
+  [catch {source [file join [file dirname [info script]] combobox.tcl]}] 
+  && [catch {package require combobox}]
+  } {
+  error "Bryan Oakley's combobox is not availble for <select> and <input>"
 }
 
 #----------------------------------------------------------------------
