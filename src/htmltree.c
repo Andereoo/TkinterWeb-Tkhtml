@@ -966,7 +966,7 @@ findFosterParent (HtmlTree *pTree, HtmlNode **ppTable)
     /* Find the parent of the <TABLE> element (the foster-parent) */
     for (
         pTable = pTree->state.pCurrent;
-        HtmlNodeTagType(pTable) != Html_TABLE;
+        pTable && HtmlNodeTagType(pTable) != Html_TABLE;
         pTable = HtmlNodeParent(pTable)
     );
     pFosterParent = HtmlNodeParent(pTable);
@@ -974,6 +974,9 @@ findFosterParent (HtmlTree *pTree, HtmlNode **ppTable)
     if (ppTable) {
         *ppTable = pTable;
     }
+	if (!pTable) {
+		return NULL;
+	}
 
     return pFosterParent;
 }
@@ -982,11 +985,15 @@ static void
 treeCloseFosterTree (HtmlTree *pTree)
 {
     if (pTree->state.pFoster) {
-        HtmlNode *pFosterRoot = findFosterParent(pTree, 0); // This may crash if <table> is inside another <table>
-        for (HtmlNode *pFoster = pTree->state.pFoster; pFoster != pFosterRoot; pFoster = HtmlNodeParent(pFoster)) {
+        HtmlNode *pFosterRoot = findFosterParent(pTree, 0), *pFoster = pTree->state.pFoster;
+        /* Clear state.pFoster before running node-handler callbacks. A
+         * foster node may itself be a table-level element (a <table>
+         * foster-parented out of another <table>), in which case
+         * nodeHandlerCallbacks() re-enters this function. */
+        pTree->state.pFoster = NULL;
+        for (; pFoster != pFosterRoot; pFoster = HtmlNodeParent(pFoster)) {
             nodeHandlerCallbacks(pTree, pFoster);
         }
-        pTree->state.pFoster = 0;
     }
 }
 
