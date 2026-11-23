@@ -18,7 +18,7 @@ namespace eval hv3 { set {version($Id: hv3_form.tcl,v 1.99 2008/03/03 10:29:00 d
 if {
   [catch {source [file join [file dirname [info script]] combobox.tcl]}] 
   && [catch {package require combobox}]
-  } {
+ } {
   error "Bryan Oakley's combobox is not availble for <select> and <input>"
 }
 

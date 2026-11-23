@@ -253,8 +253,18 @@ namespace eval ::hv3::polipo {
       catch {
         ::http::config -proxyhost 127.0.0.1
         ::http::config -proxyport $g(port)
+        ::http::config -proxyfilter ::hv3::polipo::filter
       }
     } 
+	proc filter {host} {
+	  variable request_scheme
+	  if {[info exists request_scheme] && $request_scheme ne "http"} {
+	    # https connects directly
+	    return {}
+	  }
+	  # http through polipo
+	  return [list [::http::config -proxyhost] [::http::config -proxyport]]
+	}
   }
 }
 

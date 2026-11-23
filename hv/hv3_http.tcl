@@ -129,6 +129,7 @@ namespace eval ::hv3::protocol {
 
 	  # Fold the scheme to lower-case. Should ::tkhtml::uri have already done this?
 	  set uri_scheme [string tolower $uri_scheme]
+	  set ::hv3::polipo::request_scheme $uri_scheme
 
 	  # Execute the scheme-handler, or raise an error if no scheme-handler can be found.
 	  if {[info exists O(scheme.$uri_scheme)]} {
@@ -233,7 +234,7 @@ namespace eval ::hv3::protocol {
         lappend geturl -type $enctype
       }
     }
-
+ 
     set token [eval $geturl]
     $me AddToWaitingList $downloadHandle
     $downloadHandle finish_hook [list ::http::reset $token]
