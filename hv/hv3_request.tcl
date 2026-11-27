@@ -355,7 +355,7 @@ namespace eval ::hv3::request {
     ::append O(myRaw) $raw
 
     set zDecoded [string range $O(myRaw) $O(myRawPos) end]
-    if {$O(myIsText) && $raw ne ""} {
+    if {$O(myIsText)} {
       set zDecoded [::encoding convertfrom [encoding $me] $zDecoded]
     }
 
