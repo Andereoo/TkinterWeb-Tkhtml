@@ -154,8 +154,6 @@ typedef struct QjsTclObject {
 } QjsTclObject;
 static unsigned int numQjsTclObject = 0;
 
-typedef struct {JSValue v;} JSValueEntry;  // Structure for hash table entries
-
 /* Entries in the QjsInterp.pJsObject[] linked list are instances of the following structure. */
 struct QjsJsObject {
     uint32_t iKey;
@@ -485,12 +483,7 @@ static void finalizeObject(JSRuntime *rt, JSValue val)
         }
 	    assert(qjsTclObj->pObj->refCount >= 1);
 		Tcl_DecrRefCount(qjsTclObj->pObj);
-
-		if (qjsTclObj->pEntry) {
-			JSValueEntry *pV = (JSValueEntry*)Tcl_GetHashValue(qjsTclObj->pEntry);
-			Tcl_DeleteHashEntry(qjsTclObj->pEntry);
-			ckfree(pV);
-		}
+		if (qjsTclObj->pEntry) Tcl_DeleteHashEntry(qjsTclObj->pEntry);
 		freeEventTargetData(rt, qjsTclObj);
         // Free the array and qjsTclObj
         js_free_rt(rt, qjsTclObj->apWord);
@@ -516,7 +509,7 @@ static JSValue createTransient(QjsInterp *qjs, Tcl_Obj *pTclCmd)
  *     Returns a JSValue representing an object, duplicated for the caller.
  *
  * Side effects:
- *     May create a new JSValueEntry structure and add it to the qjs->objects hash table.
+ *     May create a new JSValue structure and add it to the qjs->objects hash table.
  *     Initializes the event subsystem for new objects.
  *
  *---------------------------------------------------------------------------
@@ -525,7 +518,7 @@ static JSValue findOrCreateObject(QjsInterp *qjs, Tcl_Obj *pTclCmd)
 {
     Tcl_Interp *interp = qjs->interp;
     const char *zCmd = Tcl_GetString(pTclCmd);
-    JSValueEntry *pObject;
+    JSValue object;
     Tcl_HashEntry *pEntry;
 	int isNew, iKey;
 	
@@ -548,29 +541,27 @@ static JSValue findOrCreateObject(QjsInterp *qjs, Tcl_Obj *pTclCmd)
     if (isNew) {
         /* No existing entry, create a new one */
 		QjsTclObject *p;
-        /* Create new JSValueEntry */
-        pObject = ckalloc(sizeof(*pObject));
         /* Create new object and store it */
-        pObject->v = newQjsTclObject(qjs, 0, pTclCmd, &p);
+        object = newQjsTclObject(qjs, 0, pTclCmd, &p);
         /* Insert the new object into the hash table */
-        Tcl_SetHashValue(pEntry, pObject);
+        Tcl_SetHashValue(pEntry, (ClientData)object);
 		p->pEntry = pEntry;
         /* Initialise the objects events subsystem. */
-        eventTargetInit(qjs, pObject->v);
+        eventTargetInit(qjs, object);
 
 	 // Must use DefineProperty because Symbol.toStringTag is not Writable, Enumerable or Configurable.
-		if (JS_DefinePropertyValue(qjs->ctx, pObject->v, JS_ATOM_Symbol_toStringTag, 
+		if (JS_DefinePropertyValue(qjs->ctx, object, JS_ATOM_Symbol_toStringTag, 
 			JS_NewString(qjs->ctx, 
 				Tcl_GetCommandName(interp, 
 					Tcl_GetCommandFromObj(interp, p->apWord[0])
 				)
 			), JS_PROP_NO_EXOTIC) < 0) return JS_EXCEPTION;
-    }
-    /* Existing entry found */
-    pObject = (JSValueEntry *)Tcl_GetHashValue(pEntry);
-
+    } else {
+		/* Existing entry found */
+		object = (JSValue)Tcl_GetHashValue(pEntry);
+	}
     /* Return a duplicated JSValue for the caller */
-    return JS_DupValue(qjs->ctx, pObject->v);
+    return JS_DupValue(qjs->ctx, object);
 }
 
 static JSValue createNode(QjsInterp *qjs, Tcl_Obj *pTclCmd)
@@ -795,12 +786,11 @@ static void delInterpCmd(ClientData cd) {
 		Tcl_HashSearch search;
 		Tcl_HashEntry* pEntry = Tcl_FirstHashEntry(&qjs->objects, &search);
 		while (pEntry) {
-			JSValueEntry *pO = (JSValueEntry*)Tcl_GetHashValue(pEntry);
+			JSValue object = (JSValue)Tcl_GetHashValue(pEntry);
 			pEntry = Tcl_NextHashEntry(&search);
             // Set pEntry to NULL in the associated QjsTclObject to prevent finalizeObject from deleting it
-            ((QjsTclObject*)JS_GetOpaque(pO->v, QjsTclClassId))->pEntry = NULL;
-            JS_FreeValue(qjs->ctx, pO->v); // Decrement refcount, may trigger finalizeObject
-            ckfree(pO); // Free the JSValueEntry
+            ((QjsTclObject*)JS_GetOpaque(object, QjsTclClassId))->pEntry = NULL;
+            JS_FreeValue(qjs->ctx, object); // Decrement refcount, may trigger finalizeObject
 		}
 		Tcl_DeleteHashTable(&qjs->objects);
 
@@ -1090,8 +1080,8 @@ static int interpDebug(QjsInterp *qjs, int objc, Tcl_Obj *const objv[]) {
 		Tcl_HashSearch search;
 		Tcl_HashEntry* pEntry;
 		for (pEntry=Tcl_FirstHashEntry(&qjs->objects, &search); pEntry; pEntry=Tcl_NextHashEntry(&search)) {
-			JSValueEntry *pObject = (JSValueEntry *)Tcl_GetHashValue(pEntry);
-			Tcl_Obj *p = ((QjsTclObject*)JS_GetOpaque(pObject->v, QjsTclClassId))->pObj;
+			JSValue o = (JSValue)Tcl_GetHashValue(pEntry);
+			Tcl_Obj *p = ((QjsTclObject*)JS_GetOpaque(o, QjsTclClassId))->pObj;
             Tcl_ListObjAppendElement(NULL, pRet, p);
 		}
     }
