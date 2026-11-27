@@ -90,6 +90,7 @@ hwish: $(OBJS) $(TOP)/src/main.c
 	$(COMPILE) $^ $(TCLLIB) -o $@
 
 ENCODINGS = cp1251 cp1253 cp1254 cp1255 cp1255 cp1257 cp1258
+TCLDEC = tcl$(shell awk 'BEGIN { printf "%.1f\n", $(TCLVERSION) / 10 }')
 
 hv3_img.vfs: binaries
 	mkdir -p ./hv3_img.vfs
@@ -110,10 +111,10 @@ hv3_img.vfs: binaries
 	  cp -R $(TCL)/lib/*tls* ./hv3_img.vfs/lib ; \
 	fi
 	rm -rf ./hv3_img.vfs/lib/*tls*/html
-	if test -d $(TCL)/lib/tcl8.5/encoding/ ; then    \
-          mkdir -p ./hv3_img.vfs/lib/tcl8.5/encoding ;   \
+	if test -d $(TCL)/lib/$(TCLDEC)/encoding/ ; then    \
+          mkdir -p ./hv3_img.vfs/lib/$(TCLDEC)/encoding ;   \
 	  for a in $(ENCODINGS) ; do                     \
-	    cp -R $(TCL)/lib/tcl8.5/encoding/$$a.enc ./hv3_img.vfs/lib/tcl8.5/encoding ; \
+	    cp -R $(TCL)/lib/$(TCLDEC)/encoding/$$a.enc ./hv3_img.vfs/lib/$(TCLDEC)/encoding ; \
 	  done \
 	fi
 	# Copy package directories only. The plain pattern also matched
