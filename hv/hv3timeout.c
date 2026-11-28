@@ -71,7 +71,12 @@ static void delTimeout(QjsTimeout *p) {
 		JSValue glb = JS_GetGlobalObject(p->ctx);
         res = JS_Call(p->ctx, p->func, glb, p->nArg, p->apArg);
 		JS_FreeValue(p->ctx, glb);
-    }
+    } else {
+        size_t l;
+        const char *str = JS_ToCStringLen(p->ctx, &l, p->func);
+        res = JS_Eval(p->ctx, str, l, "<evalTimer>", JS_EVAL_TYPE_GLOBAL);
+		JS_FreeCString(p->ctx, str);
+	}
 	JS_FreeValue(p->ctx, res);
     /* Release the structure if the callback is a one-shot that has now
      * fired. Otherwise re-arm it for the next interval. */
