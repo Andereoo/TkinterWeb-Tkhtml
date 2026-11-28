@@ -21,6 +21,7 @@ struct QjsTimeout {
 	Tcl_TimerToken token;
 	JSContext *ctx;
 	JSValue func;
+	int8_t isCall;     /* Non-zero while timeoutCb() is running this timer. */
 	int nArg;
 	JSValue *apArg;
 	int interval;  /* Number of milliseconds for setInterval(). Or -1 for setTimeout(). */
@@ -29,7 +30,7 @@ struct QjsTimeout {
 };
 
 static void delTimeout(QjsTimeout *p) {
-	if (p->token) return;
+	if (p->isCall) return;
 	*p->apThis = p->pNext;
     if (p->pNext) p->pNext->apThis = p->apThis;
     JS_FreeValue(p->ctx, p->func);
@@ -63,30 +64,24 @@ static void delTimeout(QjsTimeout *p) {
     JSValue res;
 	
     assert(p->apThis);
+	assert(p->isCall == 0);
 
+	p->isCall++;
     if (JS_IsFunction(p->ctx, p->func)) {
 		JSValue glb = JS_GetGlobalObject(p->ctx);
         res = JS_Call(p->ctx, p->func, glb, p->nArg, p->apArg);
 		JS_FreeValue(p->ctx, glb);
     }
 	JS_FreeValue(p->ctx, res);
-    if (p->token) {
-        /* If p->token was NULL, then the callback has invoked javascript
-         * function cancelInterval() or cancelTimeout(). Otherwise, either
-         * reschedule the callback (for an interval) or remove the structure
-         * from the linked-list so the garbage-collector can find it (for a 
-         * timeout).
-         */
-        if (p->interval <= NO_INTERVAL) {
-            /* One-shot timer has fired; clear the (now stale) token so
-             * delTimeout() actually releases func/args. */
-            p->token = NULL;
-            delTimeout(p);
-        } else {
-            ClientData c = (ClientData)p;
-            assert(p->apThis);
-            p->token = Tcl_CreateTimerHandler(p->interval, timeoutCb, c);
-        }
+    /* Release the structure if the callback is a one-shot that has now
+     * fired. Otherwise re-arm it for the next interval. */
+	p->isCall--;
+    if (p->interval <= NO_INTERVAL) {
+        delTimeout(p);
+    } else {
+        ClientData c = (ClientData)p;
+        assert(p->apThis);
+        p->token = Tcl_CreateTimerHandler(p->interval, timeoutCb, c);
     }
 }
 
@@ -109,8 +104,14 @@ static JSValue newTimer(
 
     /* Allocate the new QjsTimeout structure and populate the 
      * QjsTimout.func and QjsTimeout.apArg variables.
+     *
+     * Must be zeroed: delTimeout() tests p->isCall before newTimer() has
+     * had any opportunity to set it, and reading uninitialised garbage
+     * there makes delTimeout() defer the free forever, leaking func/apArg
+     * (and tripping assert(list_empty(&rt->gc_obj_list)) in JS_FreeRuntime).
      */
     p = js_malloc(ctx, sizeof(*p));
+    if (!p) return JS_ThrowOutOfMemory(ctx);
     p->func = JS_DupValue(ctx, argv[0]);
 	
 	const uint8_t OFF = 1 + (argc > 1 && JS_IsNumber(argv[1]));
@@ -128,6 +129,7 @@ static JSValue newTimer(
 	ContextOpaque* co = JS_GetContextOpaque(ctx);
     p->interval = (isInterval ? milli : NO_INTERVAL);
     p->ctx = ctx;
+    p->isCall = 0;
     p->id = co->iNextTimeout++;
     p->pNext = co->pTimeout;
     co->pTimeout = p;
@@ -150,12 +152,11 @@ static JSValue cancelTimer(
     if (argc != 1) {
         return JS_ThrowTypeError(ctx, "Function requires exactly 1 parameter");
     }
-    if (JS_ToInt32(ctx, &id, argv[0])) return JS_EXCEPTION;
+    if (JS_ToUint32(ctx, &id, argv[0])) return JS_EXCEPTION;
 
     for (p = co->pTimeout; p; p = p->pNext) {
         if (p->id == id) {
 			Tcl_DeleteTimerHandler(p->token);
-			p->token = NULL;
             delTimeout(p);
             break;
         }
@@ -194,7 +195,6 @@ static void interpTimeoutCleanup(QjsInterp *qjs) {
     for (QjsTimeout *q, *p = qjs->pTimeout; p; p = q) {
 		q = p->pNext;
 		Tcl_DeleteTimerHandler(p->token);
-		p->token = NULL;
 		delTimeout(p);
 	}
     qjs->pTimeout = NULL; // Reset the list head
