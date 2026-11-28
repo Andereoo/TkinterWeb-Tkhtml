@@ -38,7 +38,27 @@ static void delTimeout(QjsTimeout *p) {
 	js_free(p->ctx, p);
 }
 
-static void timeoutCb(ClientData clientData) {
+#ifndef NDEBUG
+  static void realTimeoutCb(ClientData);
+  static void timeoutCb(ClientData clientData)
+  {
+    QjsTimeout *p = (QjsTimeout *)clientData;
+    ContextOpaque *co = (ContextOpaque*)JS_GetContextOpaque(p->ctx);
+    ClientData pInstrumentData = co ? co->pInstrumentData : NULL;
+    if (pInstrumentData) {
+        void (*xCall)(ClientData, int, void (*)(ClientData), ClientData);
+        xCall = *((void **)pInstrumentData);
+        if (xCall) xCall(pInstrumentData, 0, realTimeoutCb, clientData);
+        else realTimeoutCb(clientData);
+    } else {
+        realTimeoutCb(clientData);
+    }
+  }
+  static void realTimeoutCb(ClientData clientData)
+#else
+  static void timeoutCb(ClientData clientData)
+#endif
+{
     QjsTimeout *p = (QjsTimeout *)clientData;
     JSValue res;
 	

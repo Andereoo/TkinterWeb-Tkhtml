@@ -120,6 +120,7 @@ typedef struct EventType EventType;
 
 typedef struct ContextOpaque {
     Tcl_Interp *interp;
+    ClientData pInstrumentData;
 	Tcl_Obj *pLog;
     uint32_t iNextTimeout;  /* Start of a linked list of QjsTimeout structures. See included file hv3timeout.c for details. */
 	uint32_t iNextJsObject;
@@ -135,7 +136,6 @@ typedef struct QjsInterp {
     JSContext *ctx;
 	Tcl_HashTable objects;  /* Hash table containing the objects created by the Tcl interpreter that are currently in "persistent" state. */
 	JSValue global;
-    ClientData pInstrumentData;
     Tcl_Obj *pTclError;
 } QjsInterp;
 static unsigned int numQjsInterp = 0;
@@ -1268,7 +1268,7 @@ static int tclQjsInterp(ClientData cd, Tcl_Interp *interp, int objc, Tcl_Obj *co
 #ifndef NDEBUG
     Tcl_CmdInfo cmdinfo;
     if (Tcl_GetCommandInfo(interp, "::tkhtml::instrument", &cmdinfo)) {
-        qjs->pInstrumentData = cmdinfo.objClientData;
+        ((ContextOpaque*)qjs)->pInstrumentData = cmdinfo.objClientData;
     }
 #endif
 
