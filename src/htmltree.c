@@ -1866,8 +1866,8 @@ nodeRemoveCmd(
     return TCL_OK;
 }
 
-static void freeNodeProcCb(ClientData clientData){
-    HtmlNode *pNode = (HtmlNode *)clientData;
+static void freeNodeProcCb(ClientData cd){
+    HtmlNode *pNode = (HtmlNode *)cd;
     freeNode(pNode->pNodeCmd->pTree, pNode);
 }
 /*
@@ -1892,6 +1892,8 @@ nodeDestroyCmd(
     Tcl_Obj *CONST objv[])
 {
     HtmlTree *pTree = pNode->pNodeCmd->pTree;
+	HtmlNodeReplacement *pR;
+	HtmlElementNode *pElem;
 
     if (objc != 2) {
         Tcl_WrongNumArgs(pTree->interp, 2, objv, "");
@@ -1913,7 +1915,12 @@ nodeDestroyCmd(
     } else {
         assert(!"TODO: Delete the root node?");
     }
-    Tcl_DoWhenIdle(freeNodeProcCb, pNode);
+
+	if ((pElem=HtmlNodeAsElement(pNode)) && (pR=pElem->pReplacement) && pR->win) {
+		Tcl_DoWhenIdle(freeNodeProcCb, pNode);
+	} else {
+	    freeNode(pTree, pNode);
+	}
 
     HtmlCheckRestylePoint(pTree);
     return TCL_OK;
