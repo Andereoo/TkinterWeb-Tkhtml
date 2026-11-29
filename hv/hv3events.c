@@ -106,6 +106,7 @@ runEvent(JSContext *ctx, JSValue target, JSValue event, JSValue zType, uint8_t i
     if (apET) {
 		JSAtom a = JS_ValueToAtom(ctx, zType);
         for (pET = *apET; pET && pET->zType != a; pET = pET->pNext);
+		JS_FreeAtom(ctx, a);
 		if (pET) {
 			for (pL = pET->pListenerList; rc && pL; pL = pL->pNext) {
 				if (pL->isCapture == isCapture) {
@@ -115,7 +116,6 @@ runEvent(JSContext *ctx, JSValue target, JSValue event, JSValue zType, uint8_t i
 				if (pET->pListenerList != pL) break;
 			}
 		}
-		JS_FreeAtom(ctx, a);
     }
     /* If this is not the "capturing" phase, run the legacy event-handler. */
     if (!isCapture) {

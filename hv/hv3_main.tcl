@@ -141,7 +141,7 @@ snit::type ::hv3::config {
 
   foreach {opt def type} [list \
     -enableimages     1                         Boolean \
-    -enablejavascript 1                         Boolean \
+    -enablejavascript 0                         Boolean \
     -forcefontmetrics 1                         Boolean \
     -hidegui          0                         Boolean \
     -zoom             1.0                       Double  \
@@ -282,6 +282,7 @@ snit::type ::hv3::config {
         $path add checkbutton -label $label -variable $var -command $cmd
       }
     }
+	# Where the ECMAscript option is faded/dimmed if Tclqjs isn't available
     if {[info commands ::qjs::interp] eq ""} {
       $path entryconfigure end -state disabled
     }
@@ -1065,12 +1066,14 @@ proc gui_set_memstatus {widget_array} {
     append status "[::count_vars] vars, [::count_commands] commands,"
     append status "[::count_namespaces] namespaces"
 
-    array set v [::qjs::alloc]
-    set nCont [expr {int($v(malloc_size) / 1000)}]
-    set nSize [expr {int($v(memory_used_size) / 1000)}]
-    append status "          "
-    append status "Memory Allocated: ${nCont}kB (${nSize}kB used) "
-    append status "($v(QjsTclObject) DOM objects)"
+    catch {
+      array set v [::qjs::alloc]
+      set nCont [expr {int($v(malloc_size) / 1000)}]
+      set nSize [expr {int($v(memory_used_size) / 1000)}]
+      append status "          "
+      append status "GC Heap: ${nCont}K (${nSize}kB used) "
+      append status "($v(QjsTclObject) DOM objects)"
+    }
     catch {
       foreach line [split [memory info] "\n"] {
         if {[string match {current packets allocated*} $line]} {
@@ -1080,7 +1083,7 @@ proc gui_set_memstatus {widget_array} {
           set nBytes [lindex $line end]
         }
       }
-      set nBytes "[expr {int($nBytes / 1000)}]K"
+      set nBytes "[expr {int($nBytes / 1000)}]kB"
       append status "          Tcl Heap: ${nBytes} in $nAllocs allocs"
     }
 

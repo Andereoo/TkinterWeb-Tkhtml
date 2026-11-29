@@ -52,7 +52,6 @@ snit::type ::hv3::dom {
   variable timeCreated 0
 
   constructor {hv3 args} {
-
     # Call [::hv3::enable_javascript] to make sure the hv3_dom_XXX.tcl files have been loaded.
     ::hv3::enable_javascript
 
@@ -392,7 +391,6 @@ proc ::hv3::dom_init {{init_docs 0}} {
   } return
 
   uplevel #0 {
-
     foreach f [list \
       hv3_dom_compiler.tcl \
       hv3_dom_containers.tcl \
