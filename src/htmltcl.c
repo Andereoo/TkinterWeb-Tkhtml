@@ -1410,12 +1410,9 @@ configureCmd(
             HtmlCallbackRestyle(pTree, pTree->pRoot);
             HtmlWalkTree(pTree, pTree->pRoot, worldChangedCb, 0);
             HtmlCallbackDamage(pTree, 0, 0, Tk_Width(win), Tk_Height(win));
-
 #ifndef NDEBUG
-            if (1) {
-                Tcl_HashSearch search;
-                assert(0 == Tcl_FirstHashEntry(&pTree->aValues, &search));
-            }
+            Tcl_HashSearch search;
+            assert(0 == Tcl_FirstHashEntry(&pTree->aValues, &search));
 #endif
         }
         if (mask & F_MASK) {
@@ -2145,8 +2142,7 @@ styleCmd(
         {SWPROC_END, 0, 0, 0}
     };
     Tcl_Obj *apObj[5];
-    int rc = TCL_OK;
-    unsigned int n;
+    int n, rc = TCL_OK;
     HtmlTree *pTree = (HtmlTree *)clientData;
 
     /* First assert() that the sizes of the aConf and apObj array match. Then

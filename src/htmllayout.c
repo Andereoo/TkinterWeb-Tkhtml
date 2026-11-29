@@ -124,7 +124,7 @@ struct LayoutCache {
 };
 
 struct HtmlLayoutCache {
-    unsigned char flags;     /* Mask indicating validity of aCache[] entries */
+    int flags;     /* Mask indicating validity of aCache[] entries */
     LayoutCache aCache[3];
     int iMinWidth;
     int iMaxWidth;
@@ -430,19 +430,18 @@ paginationOffsetInside(LayoutContext *pLayout, HtmlNode *pNode, HtmlComputedValu
 {
     int pagebreak, paginationY = pLayout->pTree->options.pagination;
     if (!paginationY || pNode == pLayout->pTree->pRoot) return y;
-	if (pV->eFloat != CSS_CONST_NONE) y += *pY;
-    y += paginationPageYOrigin(0, pLayout);
+    y += pLayout->paginationOrigin;
     switch (pV->ePageBreakInside) {
         case CSS_CONST_AUTO: break;
         case CSS_CONST_AVOID:
             pagebreak = (y + paginationY - 1) / paginationY * paginationY; // Ceiling division to find the first multiple
-            if (pagebreak >= y && pagebreak <= y + h) {
+            if (pagebreak > y && pagebreak < y + h) {
                 *pY += pagebreak - y;
                 y = pagebreak;
             }
             break;
     }
-    y -= paginationPageYOrigin(0, pLayout);
+    y -= pLayout->paginationOrigin;
     return y;
 }
 static void 
@@ -1023,7 +1022,7 @@ normalFlowLayoutFloat (
     if (pLayout->minmaxTest) {
         eFloat = CSS_CONST_LEFT;
     }
-
+    paginationPageYOffset(pLayout, pV->ePageBreakBefore, pY);
     /* The following two lines set variable 'y' to the y-coordinate for the top
      * outer-edge of the floating box. This might be increased (but not
      * decreased) if the existing floating-margins at y are too narrow for this
@@ -1045,7 +1044,6 @@ normalFlowLayoutFloat (
     y = HtmlFloatListClear(pNormal->pFloat, pV->eClear, y);
     y = HtmlFloatListClearTop(pNormal->pFloat, y);
 
-    paginationPageYOffset(pLayout, pV->ePageBreakBefore, pY);
     nodeGetMargins(pLayout, pNode, iContainingW, &margin);
 
     /* The code that calculates computed values (htmlprop.c) should have
@@ -1081,7 +1079,7 @@ normalFlowLayoutFloat (
         int c = pLayout->minmaxTest ? PIXELVAL_AUTO : iContainingW;
         int iWidth = PIXELVAL(pV, WIDTH, c);
         int iHeight = PIXELVAL(pV, HEIGHT, pBox->iContainingH);
-        unsigned char mmt, isAuto = 0;
+        unsigned char mmt = pLayout->minmaxTest, isAuto = 0;
 
         nodeGetBoxProperties(pLayout, pNode, iContainingW, &box);
 
@@ -1107,11 +1105,7 @@ normalFlowLayoutFloat (
         memset(&sContent, 0, sizeof(BoxContext));
         sContent.iContainingW = iWidth;
         sContent.iContainingH = iHeight;
-		paginationPageYOrigin(box.iTop, pLayout);
-		if (pLayout->pTree->options.pagination && !i) {
-			mmt = pLayout->minmaxTest;
-			pLayout->minmaxTest = 1;
-		}
+		if (pLayout->pTree->options.pagination && !i) pLayout->minmaxTest = 1;
         HtmlLayoutNodeContent(pLayout, &sContent, pNode);
 
         iHeight = getHeight(pNode, sContent.height, pBox->iContainingH);
@@ -1128,7 +1122,6 @@ normalFlowLayoutFloat (
         considerMinMaxWidth(pNode, iContainingW, &sContent.width);
 
         wrapContent(pLayout, &sBox, &sContent, pNode);
-		paginationPageYOrigin(-box.iTop, pLayout);
 		if (pLayout->pTree->options.pagination && !i) pLayout->minmaxTest = mmt;
     }
 	paginationPageYOrigin(-y, pLayout);
@@ -1145,16 +1138,14 @@ normalFlowLayoutFloat (
 
 	if (pLayout->pTree->options.pagination && 0<i) iTop -= margin.margin_top; // On 2nd run
     y = iTop + margin.margin_top;
-	if (pLayout->pTree->options.pagination) {
-		i++;
-		if (1 == i) goto REDO; // If the document is paginated; go back and reexecute after finding the box height
-	}
+	if (pLayout->pTree->options.pagination && ++i == 1) goto REDO; // If the document is paginated; go back and reexecute after finding the box height
     if (eFloat == CSS_CONST_LEFT) {
         x = iLeft;
     } else {
         x = iRight - iTotalWidth;
     }
     y = paginationOffsetInside(pLayout, pNode, pV, pY, y, iTotalHeight);
+	if (pLayout->pTree->options.pagination) iTop = y - margin.margin_top;
     DRAW_CANVAS(&pBox->vc, &sBox.vc, x, y, pNode); // This controls the CanvasOrigin Y-axis for CSS float
     paginationPageYOffset(pLayout, pV->ePageBreakAfter, pY);
 
@@ -1419,14 +1410,10 @@ markerBoxLayout (
     return 1;
 }
 
-int paginationPageYOrigin (int y, LayoutContext *pLayout)
+void paginationPageYOrigin (int y, LayoutContext *pLayout)
 {
-    if (pLayout->pTree->options.pagination > 0) {
-        static int origin = 0;
-        origin += y;
-        return origin;
-    }
-    return 0;
+    if (pLayout->pTree->options.pagination > 0)
+        pLayout->paginationOrigin += y;
 }
 /*
  *---------------------------------------------------------------------------
@@ -1503,10 +1490,10 @@ inlineLayoutDrawLines (
         if (have) {
             if (paginationY && !brk) {
                 int pagebreak;
-                y += paginationPageYOrigin(0, pLayout);
+                y += pLayout->paginationOrigin;
                 pagebreak = (y + paginationY - 1) / paginationY * paginationY; // Ceiling division to find the first multiple
-                if (pagebreak >= y && pagebreak <= y+nV) y = pagebreak;
-                y -= paginationPageYOrigin(0, pLayout);
+                if (pagebreak > y && pagebreak < y+nV) y = pagebreak;
+                y -= pLayout->paginationOrigin;
             }
             DRAW_CANVAS(&pBox->vc, &lc, leftFloat, y, 0); // This is where content is drawn onto the canvas
             if (pLayout->minmaxTest == 0) {
@@ -2230,9 +2217,7 @@ wrapContent (LayoutContext *pLayout, BoxContext *pBox, BoxContext *pContent, Htm
             sAbsolute.width -= pV->border.iRight;
         }
         sAbsolute.iContainingW = sAbsolute.width;
-        drawAbsolute(pLayout, &sAbsolute, &pBox->vc,
-            iLeftBorder + margin.margin_left, iTopBorder
-        );
+        drawAbsolute(pLayout, &sAbsolute, &pBox->vc, iLeftBorder + margin.margin_left, iTopBorder);
         DRAW_CANVAS(&pBox->vc, &sAbsolute.vc, 
             iRelLeft + margin.margin_left + iLeftBorder, 
             iRelTop + iTopBorder, pNode
@@ -2619,7 +2604,6 @@ normalFlowLayoutBlock (LayoutContext *pLayout, BoxContext *pBox, HtmlNode *pNode
          */
         sContent.width = sContent.iContainingW;
     }
-
     /* Account for the 'margin-top' property of this node. */
     normalFlowMarginAdd(pLayout, pNode, pNormal, margin.margin_top);
 
@@ -2677,7 +2661,6 @@ normalFlowLayoutBlock (LayoutContext *pLayout, BoxContext *pBox, HtmlNode *pNode
         HtmlFloatListNormalize(pNormal->pFloat, 0, -1 * iMargin);
         y += iMargin;
     }
-
     /* Adjust for 'height', 'min-height' and 'max-height' properties */
     sContent.height = yBorderOffset + getHeight(pNode, sContent.height - yBorderOffset, iContHeight);
     sContent.width = getWidth(iWidth, sContent.width);
@@ -2690,7 +2673,6 @@ normalFlowLayoutBlock (LayoutContext *pLayout, BoxContext *pBox, HtmlNode *pNode
         HtmlLog(pTree, "LAYOUTENGINE", zFmt, zNode, sContent.width, 
         sContent.height - yBorderOffset, yBorderOffset, NULL);
     }
-
     /* Re-normalize the float-list. */
     HtmlFloatListNormalize(pNormal->pFloat, x, y);
 
@@ -2795,7 +2777,7 @@ normalFlowLayoutInlineReplaced (LayoutContext *pLayout, BoxContext *pBox, HtmlNo
 {
     BoxContext sBox;
     HtmlCanvas canvas;
-    int h, iOffset = 0;
+    int h, iOffset;
 
     MarginProperties margin;
     BoxProperties box;
@@ -2818,9 +2800,7 @@ normalFlowLayoutInlineReplaced (LayoutContext *pLayout, BoxContext *pBox, HtmlNo
      * is it's baseline. See the description of "baseline" in CSS2.1 section
      * 10.8 ('vertical-align' property).
      */
-    if (pReplace) {
-        iOffset = box.iBottom + pReplace->iOffset;
-    }
+    iOffset = pReplace ? box.iBottom + pReplace->iOffset : 0;
     memset(&canvas, 0, sizeof(HtmlCanvas));
     DRAW_CANVAS(&canvas, &sBox.vc, 0, margin.margin_top, pNode);
     HtmlInlineContextAddBox(pContext, pNode, &canvas, sBox.width, h, iOffset);
@@ -2909,11 +2889,9 @@ normalFlowLayoutInlineBlock (LayoutContext *pLayout, BoxContext *pBox, HtmlNode 
     BoxContext sBox;           /* After wrapContent() */
 
     int iWidth;                /* Calculated value of 'width' */
-    int iContainingW;
     HtmlComputedValues *pV = HtmlNodeComputedValues(pNode);
 
-    int w;                     /* Width of wrapped inline-block */
-    int h;                     /* Height of wrapped inline-block */
+    int w, h;                  /* Width and Height of wrapped inline-block */
     int dummy;
     int iLineBox;
 
@@ -2930,16 +2908,12 @@ normalFlowLayoutInlineBlock (LayoutContext *pLayout, BoxContext *pBox, HtmlNode 
     } else {
         iWidth = PIXELVAL(pV, WIDTH, pBox->iContainingW);
     }
-    iContainingW = iWidth;
-    if (iContainingW == PIXELVAL_AUTO) {
-        blockMinMaxWidth(pLayout, pNode, &iContainingW, 0);
+    sContent.iContainingW = iWidth;
+    if (sContent.iContainingW == PIXELVAL_AUTO) {
+        blockMinMaxWidth(pLayout, pNode, &sContent.iContainingW, 0);
     }
-
-    sContent.iContainingW = iContainingW;
     HtmlLayoutNodeContent(pLayout, &sContent, pNode);
-    if (iWidth != PIXELVAL_AUTO) {
-        sContent.width = iWidth;
-    }
+    if (iWidth != PIXELVAL_AUTO) sContent.width = iWidth;
     wrapContent(pLayout, &sBox, &sContent, pNode);
 
     /* Include the vertical margins in the box. */
@@ -2965,7 +2939,6 @@ normalFlowLayoutAbsolute (LayoutContext *pLayout, BoxContext *pBox, HtmlNode *pN
     if (pLayout->minmaxTest == 0) {
         int iLeft = 0;
         int iDummy = 0;
-
         int y = *pY + normalFlowMarginQuery(pNormal);
 
         NodeListLink *pNew = (NodeListLink *)HtmlClearAlloc(0, sizeof(NodeListLink));
@@ -2985,7 +2958,6 @@ normalFlowLayoutAbsolute (LayoutContext *pLayout, BoxContext *pBox, HtmlNode *pN
          */
         HtmlFloatListMargins(pNormal->pFloat, y, y, &iLeft, &iDummy);
         pNew->pMarker = HtmlDrawMarker(&pBox->vc, iLeft, y, 0);
-
         pLayout->pAbsolute = pNew;
     }
     return 0;
@@ -3123,7 +3095,7 @@ normalFlowLayoutNode (LayoutContext *pLayout, BoxContext *pBox, HtmlNode *pNode,
         pFlow = &FT_BLOCK_REPLACED;
     } else if (eDisplay == CSS_CONST_BLOCK || eDisplay == CSS_CONST_LIST_ITEM) {
         pFlow = &FT_BLOCK;
-        if (pV->eOverflow != CSS_CONST_VISIBLE || pV->eOverflowX != CSS_CONST_VISIBLE ^ pV->eOverflowY != CSS_CONST_VISIBLE) pFlow = &FT_OVERFLOW;
+        if (pV->eOverflow != CSS_CONST_VISIBLE || (pV->eOverflowX != CSS_CONST_VISIBLE) ^ (pV->eOverflowY != CSS_CONST_VISIBLE)) pFlow = &FT_OVERFLOW;
     } else if (eDisplay == CSS_CONST_TABLE) {
         /* Todo: 'inline-table' is currently handled as 'table' */
         pFlow = &FT_TABLE;
@@ -3844,7 +3816,6 @@ HtmlLayout (HtmlTree *pTree)
 
     /* Delete any existing document layout. */
     HtmlDrawCleanup(pTree, &pTree->canvas);
-    memset(&pTree->canvas, 0, sizeof(HtmlCanvas));
 
     /* Set up the layout context object. */
     memset(&sLayout, 0, sizeof(LayoutContext));

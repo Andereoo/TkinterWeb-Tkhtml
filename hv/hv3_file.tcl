@@ -184,18 +184,20 @@ proc request_file {downloadHandle} {
     set authority [$uri_obj authority]
     $uri_obj destroy
 
-    set filename $path
-    if {$::tcl_platform(platform) eq "windows" && $authority ne ""} {
-        set filename "$authority:$path"
+    if {$::tcl_platform(platform) eq "windows"} {
+		if {$authority ne ""} {
+			set filename "$authority:$path"
+		} else {
+			regsub {^/([A-Za-z]:)} $path {\1} filename
+		}
+    } else {
+	    set filename $path
     }
-    
+
     set data ""
     if {[file readable $filename]} {
-    
         if {[file isdirectory $filename]} {
-
             set data [directoryIndex $filename]
-
         } else {
             # Read the file from the file system. The [open] or [read] command
             # might throw an exception. No problem, the hv3 widget will catch
@@ -211,18 +213,15 @@ proc request_file {downloadHandle} {
 
 	    # Always uses binary encoding.
 	    # $download is responsible to convert it.
-	    #
-	    fconfigure $fd -encoding binary
+            fconfigure $fd -encoding binary
 
             if {![string match text* [$downloadHandle cget -mimetype]]} {
-              fconfigure $fd -translation binary
-	    }
+                fconfigure $fd -translation binary
+            }
             set data [read $fd]
             close $fd
         }
-        
     } else {
-    
         # Return error document
         if {[file exists $filename]} {
             set data "<H3>Reading denied</H3> You're not allowed to read $filename"
@@ -233,7 +232,6 @@ proc request_file {downloadHandle} {
         }
         #$downloadHandle fail "Unreadable path: $filename"
     }
-
     $downloadHandle finish $data
 }
 

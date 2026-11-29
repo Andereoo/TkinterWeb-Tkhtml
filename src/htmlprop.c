@@ -263,13 +263,13 @@ static struct CustomDef {
   int (*xSet)(HtmlComputedValuesCreator *, CssProperty *);
   Tcl_Obj *(*xObj)(HtmlComputedValues *);
 } customdef[] = {
-  CUSTOMDEF(CSS_PROPERTY_VERTICAL_ALIGN, VerticalAlign),
-  CUSTOMDEF(CSS_PROPERTY_LINE_HEIGHT,    LineHeight),
-  CUSTOMDEF(CSS_PROPERTY_FONT_SIZE,      FontSize),
-  CUSTOMDEF(CSS_PROPERTY_FONT_WEIGHT,    FontWeight),
-  CUSTOMDEF(CSS_PROPERTY_FONT_STYLE,     FontStyle),
-  CUSTOMDEF(CSS_PROPERTY_FONT_FAMILY,    FontFamily),
-  CUSTOMDEF(CSS_PROPERTY_CONTENT,        Content),
+  CUSTOMDEF(CSS_PROPERTY_VERTICAL_ALIGN, VerticalAlign), // propertyValuesSetVerticalAlign
+  CUSTOMDEF(CSS_PROPERTY_LINE_HEIGHT,    LineHeight),    // propertyValuesSetLineHeight
+  CUSTOMDEF(CSS_PROPERTY_FONT_SIZE,      FontSize),      // propertyValuesSetFontSize
+  CUSTOMDEF(CSS_PROPERTY_FONT_WEIGHT,    FontWeight),    // propertyValuesSetFontWeight
+  CUSTOMDEF(CSS_PROPERTY_FONT_STYLE,     FontStyle),     // propertyValuesSetFontStyle
+  CUSTOMDEF(CSS_PROPERTY_FONT_FAMILY,    FontFamily),    // propertyValuesSetFontFamily
+  CUSTOMDEF(CSS_PROPERTY_CONTENT,        Content),       // propertyValuesSetContent
 };
 
 static int inheritlist[] = {
@@ -1154,7 +1154,7 @@ dumpColorTable (HtmlTree *pTree)
     ) {
         HtmlColor *pColor = Tcl_GetHashValue(pEntry);
         printf("%s -> {%s (%d) %p}\n", 
-            Tcl_GetHashKey(&pTree->aColor, pEntry), 
+            (char*)Tcl_GetHashKey(&pTree->aColor, pEntry), 
             pColor->zColor, pColor->nRef, pColor->xcolor
         );
         iRet++;
@@ -3389,8 +3389,7 @@ HtmlComputedValuesCompare (HtmlComputedValues *pV1, HtmlComputedValues *pV2)
         pV1->imReplacementImage != pV2->imReplacementImage ||
         pV1->imListStyleImage != pV2->imListStyleImage     ||
         pV1->fFont != pV2->fFont ||
-        pV1->eVerticalAlign != pV2->eVerticalAlign ||
-        (!pV1->eVerticalAlign && pV1->iVerticalAlign != pV1->iVerticalAlign)
+        pV1->eVerticalAlign != pV2->eVerticalAlign
     ) {
         return HTML_REQUIRE_LAYOUT;
     }

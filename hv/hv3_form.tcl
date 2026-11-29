@@ -15,7 +15,12 @@ namespace eval hv3 { set {version($Id: hv3_form.tcl,v 1.99 2008/03/03 10:29:00 d
 # Todo: Puppy linux has this (combobox) packaged already. Should use 
 # this fact to reduce installation footprint size on that platform.
 #
-source [file join [file dirname [info script]] combobox.tcl]
+if {
+  [catch {source [file join [file dirname [info script]] combobox.tcl]}] 
+  && [catch {package require combobox}]
+ } {
+  error "Bryan Oakley's combobox is not availble for <select> and <input>"
+}
 
 #----------------------------------------------------------------------
 #     The following HTML elements create document nodes that are replaced with
@@ -1666,15 +1671,12 @@ snit::type ::hv3::formmanager {
     }
 
     switch -- ${tag}.${type} {
-
       select. {
         set control [::hv3::forms::select $zWinPath $node $myHv3]
       }
-
       textarea. {
         set control [::hv3::forms::textarea $zWinPath $node $myHv3]
       }
-
       input.image {
         set control [::hv3::clickcontrol %AUTO% $node]
         set myClickControls($node) $control
@@ -1723,7 +1725,6 @@ snit::type ::hv3::formmanager {
         set hv3 [winfo parent [winfo parent $myHtml]]
         set control [::hv3::forms::fileselect $zWinPath $node $hv3]
       }
-
       default {
         # This includes <INPUT type="password">, <INPUT type="text"> and
         # any unrecognized value for the type attribute.

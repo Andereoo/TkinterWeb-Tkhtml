@@ -179,13 +179,30 @@ clearReplacement (HtmlTree *pTree, HtmlElementNode *pElem)
     HtmlNodeReplacement *p = pElem->pReplacement;
     pElem->pReplacement = 0;
     if (p) {
-
         /* Cancel any idle callback scheduled by geomRequestProc() */
         Tcl_CancelIdleCall(geomRequestProcCb, (ClientData)pElem);
 
-        /* If there is a delete script, invoke it now. */
+        /* If there is a delete script, invoke it now. Except when the
+         * widget itself is being deleted: running arbitrary scripts from
+         * within freeNode() risks re-entrant access to the partially
+         * freed document tree. In that case schedule the script to run
+         * at an idle moment via [after idle] instead. If the interp is
+         * deleted before the callback fires, Tcl cancels it automatically.
+         */
         if (p->pDelete) {
-            Tcl_EvalObjEx(pTree->interp, p->pDelete, TCL_EVAL_DIRECT|TCL_EVAL_GLOBAL);
+            if (!Tcl_InterpDeleted(pTree->interp)) {
+                if (pTree->isDeleted) {
+                    Tcl_Obj *pWrap = Tcl_NewStringObj("after idle", 10);
+                    Tcl_IncrRefCount(pWrap);
+                    Tcl_ListObjAppendElement(pTree->interp, pWrap, p->pDelete);
+                    Tcl_EvalObjEx(pTree->interp, pWrap, TCL_EVAL_DIRECT|TCL_EVAL_GLOBAL);
+                    Tcl_DecrRefCount(pWrap);
+                } else if (Tcl_EvalObjEx(pTree->interp, p->pDelete, 
+                    TCL_EVAL_DIRECT|TCL_EVAL_GLOBAL) != TCL_OK) {
+                    Tcl_BackgroundException(pTree->interp, TCL_ERROR);
+                }
+            }
+            Tcl_DecrRefCount(p->pDelete);
         }
 
         /* Remove any entry from the HtmlTree.pMapped list. */
@@ -208,7 +225,6 @@ clearReplacement (HtmlTree *pTree, HtmlElementNode *pElem)
         }
 
         /* Delete the Tcl_Obj's and the structure itself. */
-        if (p->pDelete)       { Tcl_DecrRefCount(p->pDelete); }
         if (p->pReplace)      { Tcl_DecrRefCount(p->pReplace); }
         if (p->pConfigureCmd) { Tcl_DecrRefCount(p->pConfigureCmd); }
         HtmlFree(p);
@@ -535,7 +551,7 @@ void
 HtmlFinishNodeHandlers (HtmlTree *pTree)
 {
     HtmlNode *p;
-    for (p = pTree->state.pCurrent ; p; p = HtmlNodeParent(p)) {
+    for (p = pTree->state.pCurrent; p; p = HtmlNodeParent(p)) {
         nodeHandlerCallbacks(pTree, p);
     }
     pTree->state.pCurrent = 0;
@@ -950,7 +966,7 @@ findFosterParent (HtmlTree *pTree, HtmlNode **ppTable)
     /* Find the parent of the <TABLE> element (the foster-parent) */
     for (
         pTable = pTree->state.pCurrent;
-        HtmlNodeTagType(pTable) != Html_TABLE;
+        pTable && HtmlNodeTagType(pTable) != Html_TABLE;
         pTable = HtmlNodeParent(pTable)
     );
     pFosterParent = HtmlNodeParent(pTable);
@@ -958,6 +974,9 @@ findFosterParent (HtmlTree *pTree, HtmlNode **ppTable)
     if (ppTable) {
         *ppTable = pTable;
     }
+	if (!pTable) {
+		return NULL;
+	}
 
     return pFosterParent;
 }
@@ -966,11 +985,15 @@ static void
 treeCloseFosterTree (HtmlTree *pTree)
 {
     if (pTree->state.pFoster) {
-        HtmlNode *pFosterRoot = findFosterParent(pTree, 0); // This may crash if <table> is inside another <table>
-        for (HtmlNode *pFoster = pTree->state.pFoster; pFoster != pFosterRoot; pFoster = HtmlNodeParent(pFoster)) {
+        HtmlNode *pFosterRoot = findFosterParent(pTree, 0), *pFoster = pTree->state.pFoster;
+        /* Clear state.pFoster before running node-handler callbacks. A
+         * foster node may itself be a table-level element (a <table>
+         * foster-parented out of another <table>), in which case
+         * nodeHandlerCallbacks() re-enters this function. */
+        pTree->state.pFoster = NULL;
+        for (; pFoster != pFosterRoot; pFoster = HtmlNodeParent(pFoster)) {
             nodeHandlerCallbacks(pTree, pFoster);
         }
-        pTree->state.pFoster = 0;
     }
 }
 
@@ -1843,6 +1866,10 @@ nodeRemoveCmd(
     return TCL_OK;
 }
 
+static void freeNodeProcCb(ClientData cd){
+    HtmlNode *pNode = (HtmlNode *)cd;
+    freeNode(pNode->pNodeCmd->pTree, pNode);
+}
 /*
  *---------------------------------------------------------------------------
  *
@@ -1865,6 +1892,8 @@ nodeDestroyCmd(
     Tcl_Obj *CONST objv[])
 {
     HtmlTree *pTree = pNode->pNodeCmd->pTree;
+	HtmlNodeReplacement *pR;
+	HtmlElementNode *pElem;
 
     if (objc != 2) {
         Tcl_WrongNumArgs(pTree->interp, 2, objv, "");
@@ -1886,8 +1915,12 @@ nodeDestroyCmd(
     } else {
         assert(!"TODO: Delete the root node?");
     }
-    
-    freeNode(pTree, pNode);
+
+	if ((pElem=HtmlNodeAsElement(pNode)) && (pR=pElem->pReplacement) && pR->win) {
+		Tcl_DoWhenIdle(freeNodeProcCb, pNode);
+	} else {
+	    freeNode(pTree, pNode);
+	}
 
     HtmlCheckRestylePoint(pTree);
     return TCL_OK;
@@ -2087,6 +2120,13 @@ nodeTextCommand(
         /* Set the node to contain the new text */
         zNew = Tcl_GetStringFromObj(objv[3], &nNew);
         HtmlTextSet(pOrig, nNew, zNew, 0, 0);
+
+        /* HtmlTextSet may reallocate (or reuse in place) the text buffer
+         * that existing canvas items and the previous snapshot reference,
+         * hiding the content change from the snapshot diff. Mark the node
+         * dirty so the diff schedules a repaint.
+         */
+        HtmlCallbackDamageNode(pTree, pNode);
 
     } else if (eChoice == NODE_TEXT_PRE) {
         pRet = nodeGetPreText(HtmlNodeAsText(pNode));
@@ -2699,9 +2739,19 @@ node_attr_usage:
          *
          */
         case NODE_INSERT: {
+            int rc;
             HtmlCallbackRestyle(pTree, pNode);
             HtmlCallbackLayout(pTree, pNode);
-            return nodeInsertCmd(pNode, objc, objv);
+            rc = nodeInsertCmd(pNode, objc, objv);
+            if (rc == TCL_OK) {
+                /* Newly inserted nodes may reuse the canvas text buffers of
+                 * destroyed nodes (allocator address reuse), so the snapshot
+                 * diff cannot detect their content change by pointer
+                 * comparison. Mark the subtree dirty so the diff damages it.
+                 */
+                HtmlCallbackDamageNode(pTree, pNode);
+            }
+            return rc;
         }
 
         /*
@@ -2748,18 +2798,14 @@ node_attr_usage:
 Tcl_Obj *
 HtmlNodeCommand(HtmlTree *pTree, HtmlNode *pNode)
 {
-    static int nodeNumber = 0;
+    static unsigned int nodeNumber = 0;
     HtmlNodeCmd *pNodeCmd = pNode->pNodeCmd;
 
     if (pNode->index == HTML_NODE_GENERATED) return 0;
     if (!pNodeCmd) {
-        char zBuf[100];
-        Tcl_Obj *pCmd;
-        sprintf(zBuf, "::tkhtml::node%d", nodeNumber++);
-
-        pCmd = Tcl_NewStringObj(zBuf, -1);
+        Tcl_Obj *pCmd = Tcl_ObjPrintf("::tkhtml::node%d", nodeNumber++);
         Tcl_IncrRefCount(pCmd);
-        Tcl_CreateObjCommand(pTree->interp, zBuf, nodeCommand, pNode, 0);
+        Tcl_CreateObjCommand(pTree->interp, Tcl_GetString(pCmd), nodeCommand, pNode, NULL);
         pNodeCmd = HtmlNew(HtmlNodeCmd);
         pNodeCmd->pCommand = pCmd;
         pNodeCmd->pTree = pTree;

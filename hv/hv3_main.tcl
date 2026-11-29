@@ -141,7 +141,7 @@ snit::type ::hv3::config {
 
   foreach {opt def type} [list \
     -enableimages     1                         Boolean \
-    -enablejavascript 1                         Boolean \
+    -enablejavascript 0                         Boolean \
     -forcefontmetrics 1                         Boolean \
     -hidegui          0                         Boolean \
     -zoom             1.0                       Double  \
@@ -282,6 +282,7 @@ snit::type ::hv3::config {
         $path add checkbutton -label $label -variable $var -command $cmd
       }
     }
+	# Where the ECMAscript option is faded/dimmed if Tclqjs isn't available
     if {[info commands ::qjs::interp] eq ""} {
       $path entryconfigure end -state disabled
     }
@@ -422,8 +423,8 @@ snit::type ::hv3::config {
 snit::type ::hv3::search {
 
   typevariable SearchHotKeys -array [list  \
-      {Google}    g         \
-      {Tcl Wiki}  w         \
+      {DuckDuckGo} g        \
+      {Tcl Wiki}   w        \
   ]
   
   variable mySearchEngines [list \
@@ -434,9 +435,9 @@ snit::type ::hv3::search {
       {MSN}        "http://search.msn.com/results.aspx?q=%s"               \
       {Wikipedia}  "http://en.wikipedia.org/wiki/Special:Search?search=%s" \
 	  {Wiby}       "http://wiby.me/?q=%s"                                  \
-	  {Brave}      "https://search.brave.com/search?q=%s"                  \
+	  {Ecosia}     "https://www.ecosia.org/search?method=index&q=%s"                  \
   ]
-  variable myDefaultEngine Google
+  variable myDefaultEngine DuckDuckGo
 
   constructor {} {
     bind Hv3HotKeys <Control-f>  [list gui_current Find]
@@ -516,6 +517,7 @@ snit::type ::hv3::file_menu {
       "Open Location" [list gui_openlocation $::hv3::G(location_entry)] l  \
       "-----"         ""                                                "" \
       "Bookmark This Page" [list ::hv3::gui_bookmark]                   b  \
+      "Print This Page" [list ::hv3::printing::print_page]              p  \
       "-----"         ""                                                "" \
       "Downloads..."  [list ::hv3::the_download_manager show]           "" \
       "Bookmarks..."  [list gui_current goto home://bookmarks/]         "" \
@@ -560,6 +562,81 @@ proc ::hv3::gui_bookmark {} {
   ::hv3::bookmarks::new_bookmark [gui_current hv3]
 }
 
+namespace eval ::hv3::printing {
+  variable background 1
+  variable images 1
+  variable selected A4
+  variable color c
+  variable hv3 ""
+
+  proc print_page {} {
+    variable selected
+    variable hv3
+
+    toplevel .new
+    set hv3 [gui_current hv3]
+    wm title .new Print
+
+    ::hv3::label .new.label -text "Convert webpage HTML to PostScript:" -anchor s
+    ::hv3::label .new.l_pagesize -anchor w
+
+    array set pages [$hv3 postscript -page ""]
+    trace add variable selected write [list ::hv3::printing::update_label]
+
+    tk_optionMenu .new.select ::hv3::printing::selected {*}[lsort [array names pages]]
+    update_label
+	
+	checkbutton .new.background -text "Backgrounds" -variable ::hv3::printing::background
+	checkbutton .new.images -text "Images" -variable ::hv3::printing::images
+	
+	::hv3::label .new.color_l -text "Colur:" -anchor w ;# Deliberate misspelling
+	grid [radiobutton .new.r1 -text C -variable ::hv3::printing::color -value c] -row 4 -column 1
+	grid [radiobutton .new.r2 -text G -variable ::hv3::printing::color -value g] -row 4 -column 2
+	grid [radiobutton .new.r3 -text M -variable ::hv3::printing::color -value m] -row 4 -column 3
+
+    ::hv3::button .new.save -text "Output" -command [list ::hv3::printing::save]
+
+    bind .new <Key-Return> [list ::hv3::printing::save]
+
+    grid .new.label      -row 0 -column 0 -columnspan 4 -sticky ewn -padx 10 -pady {10 5}
+    grid .new.select     -row 1 -column 3 -sticky e -padx 10 -pady 5
+    grid .new.l_pagesize -row 2 -column 0 -columnspan 4 -sticky ew  -padx 10 -pady 5
+    grid .new.background -row 3 -column 0 -sticky ws  -padx {10 5} -pady 5
+    grid .new.images     -row 3 -column 1 -sticky ws  -padx 5 -pady 5
+	grid .new.color_l    -row 4 -sticky w -padx {10 5} -pady 5
+    grid .new.save       -column 0 -columnspan 4 -sticky ews -padx 10 -pady {5 10}
+
+    grid columnconfigure .new {1 2 3} -weight 1
+    grid rowconfigure .new {3 4} -weight 1
+
+    ::hv3::bookmarks::launch_dialog .new
+    tkwait window .new
+  }
+  proc update_label {args} {
+    variable selected
+    array set pages [${::hv3::printing::hv3} postscript -page ""]
+    if {[info exists pages($selected)]} {
+      .new.l_pagesize configure -text "Page size is $pages($selected) PostScript points"
+    }
+  }
+  proc save {} {
+    variable background
+    variable images
+    variable selected
+    variable color
+    variable hv3
+
+    set f [tk_getSaveFile \
+      -initialfile [$hv3 title].ps \
+      -defaultextension .ps \
+      -filetypes {{{PostScript Files} {.ps}} {{All Files} {*}}}
+    ]
+    if {$f ne ""} {
+      $hv3 postscript -page $selected -file $f -nobg [expr !$background] -noimages [expr !$images] -colormode $color
+      destroy .new
+    }
+  }
+}
 snit::type ::hv3::debug_menu {
 
   variable MENU
@@ -697,9 +774,7 @@ proc gui_build {widget_array} {
 
   # Create the middle bit - the browser window
   #
-  ::hv3::tabset .notebook              \
-      -newcmd    gui_new                 \
-      -switchcmd gui_switch
+  ::hv3::tabset .notebook -newcmd gui_new -switchcmd gui_switch
 
   # And the bottom bit - the status bar
   ::hv3::label .status -anchor w -width 1
@@ -768,24 +843,19 @@ proc gui_populate_menu {eMenu menu_widget} {
       set cmd [list $::hv3::G(file_menu) populate_menu $menu_widget]
       $menu_widget configure -postcommand $cmd
     }
-
     search {
       $::hv3::G(search) populate_menu $menu_widget
     }
-
     options {
       $::hv3::G(config) populate_menu $menu_widget
     }
-
     debug {
       $::hv3::G(debug_menu) populate_menu $menu_widget
     }
-
     history {
       set cmd [list gui_current populate_history_menu $menu_widget]
       $menu_widget configure -postcommand $cmd
     }
-
     default {
       error "gui_populate_menu: No such menu: $eMenu"
     }
@@ -996,14 +1066,14 @@ proc gui_set_memstatus {widget_array} {
     append status "[::count_vars] vars, [::count_commands] commands,"
     append status "[::count_namespaces] namespaces"
 
-    array set v [::qjs::alloc]
-    array set v2 $v(memory allocated)
-	set nCont [expr {int($v2(COUNT) / 1000)}]
-    set nSize [expr {int($v2(SIZE) / 1000)}]
-	array set aDom $v(QjsTclObject)
-    append status "          "
-    append status "Memory Allocated: ${nCont}K (${nSize}K bytes used) "
-    append status "($aDom(COUNT) DOM objects)"
+    catch {
+      array set v [::qjs::alloc]
+      set nCont [expr {int($v(malloc_size) / 1000)}]
+      set nSize [expr {int($v(memory_used_size) / 1000)}]
+      append status "          "
+      append status "GC Heap: ${nCont}K (${nSize}kB used) "
+      append status "($v(QjsTclObject) DOM objects)"
+    }
     catch {
       foreach line [split [memory info] "\n"] {
         if {[string match {current packets allocated*} $line]} {
@@ -1013,7 +1083,7 @@ proc gui_set_memstatus {widget_array} {
           set nBytes [lindex $line end]
         }
       }
-      set nBytes "[expr {int($nBytes / 1000)}]K"
+      set nBytes "[expr {int($nBytes / 1000)}]kB"
       append status "          Tcl Heap: ${nBytes} in $nAllocs allocs"
     }
 
