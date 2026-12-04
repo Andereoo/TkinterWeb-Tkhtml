@@ -195,7 +195,7 @@ elif (not os.path.exists(BUILD_PATH) and mode == "build") or mode == "configure"
             print(f'Build directory already exists{suffix}', flush=True)
             override = input(f"Press N to skip or any other key to empty {BUILD_PATH}: ")
             if override.upper() != "N":
-                files = glob.glob(BUILD_PATH+os.sep+'*')
+                files = glob.glob(BUILD_PATH+'/*')
                 for file in files:
                     os.remove(file)
     else:
@@ -209,12 +209,12 @@ elif (not os.path.exists(BUILD_PATH) and mode == "build") or mode == "configure"
 
         for path in paths: 
             if os.path.exists(path):
-                tclConfig_paths += glob.glob(path+os.sep+'*tclConfig.sh')
-                tclConfig_paths += glob.glob(path+os.sep+'*/*tclConfig.sh')
-                tclConfig_paths += glob.glob(path+os.sep+'*/*/*tclConfig.sh')
-                tkConfig_paths += glob.glob(path+os.sep+'*tkConfig.sh')
-                tkConfig_paths += glob.glob(path+os.sep+'*/*tkConfig.sh')
-                tkConfig_paths += glob.glob(path+os.sep+'*/*/*tkConfig.sh')
+                tclConfig_paths += glob.glob(path+'/*tclConfig.sh')
+                tclConfig_paths += glob.glob(path+'/*/*tclConfig.sh')
+                tclConfig_paths += glob.glob(path+'/*/*/*tclConfig.sh')
+                tkConfig_paths += glob.glob(path+'/*tkConfig.sh')
+                tkConfig_paths += glob.glob(path+'/*/*tkConfig.sh')
+                tkConfig_paths += glob.glob(path+'/*/*/*tkConfig.sh')
 
         print(f"Found {len(tclConfig_paths)} Tcl configuration file{'' if len(tclConfig_paths) == 1 else 's'} and {len(tkConfig_paths)} Tk configuration file{'' if len(tkConfig_paths) == 1 else 's'}", flush=True)
 
@@ -232,14 +232,12 @@ elif (not os.path.exists(BUILD_PATH) and mode == "build") or mode == "configure"
                             include_spec = include_spec[0].replace("-I", "")
                             if not os.path.isdir(include_spec) and os.name == "nt": # msys2
                                 try:
-                                    old_include_spec = include_spec
                                     include_spec = subprocess.run(['cygpath', '-w', include_spec], stdout=subprocess.PIPE, check=True).stdout.decode(sys.stdout.encoding).replace("\n", "")
-                                    print(f"Mapping {old_include_spec} to {include_spec}", flush=True)
                                 except subprocess.CalledProcessError:
                                     print(f"Warning: the directory {include_spec} listed in {file} does not exist", flush=True)
-                            include_file = glob.glob(include_spec+os.sep+'**/'+header_file, recursive=True)
+                            include_file = glob.glob(include_spec+'/**/'+header_file, recursive=True)
                             if include_file:
-                                valid_paths[file] = [version[0], os.path.dirname(include_file[0])]
+                                valid_paths[file] = [version[0], os.path.dirname(include_file[0]).replace("\\", "/")]
                 except FileNotFoundError:
                     print(f"Error: file {file} could not be found.", flush=True)
             return valid_paths
@@ -358,6 +356,8 @@ elif (not os.path.exists(BUILD_PATH) and mode == "build") or mode == "configure"
         except (TypeError, IndexError):
             tk_path = tkConfig_path
 
+        print(tcl_path, tk_path)
+
         if any(" " in path for path in [tclConfig_folder, tkConfig_folder, tcl_path, tk_path]):
             print("Warning: the following Tcl/Tk sources are in a directory that contains spaces:", flush=True)
             for path in [tclConfig_folder, tkConfig_folder, tcl_path, tk_path]:
@@ -400,7 +400,8 @@ elif (not os.path.exists(BUILD_PATH) and mode == "build") or mode == "configure"
 
         flags += " --disable-errors"
 
-        print(f"Running configure script with the flags {flags} {" ".join(configure_flags)}", flush=True)
+        cflags = " ".join(configure_flags)
+        print(f"Running configure script with the flags {flags} {cflags}", flush=True)
         override = input("Press N to add more flags or any other key to continue: ")
 
         if override.upper() == "N":
