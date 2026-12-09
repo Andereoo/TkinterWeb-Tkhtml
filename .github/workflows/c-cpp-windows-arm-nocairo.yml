@@ -13,8 +13,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    - name: Install WSL
+      run: wsl.exe --install
     - name: Update WSL
-      run: wsl.exe --install && wsl.exe --update
+      run: wsl.exe --update
     - name: Install
       run: sudo apt install -y tcl9.0-dev tk9.0-dev
     - name: Compile
