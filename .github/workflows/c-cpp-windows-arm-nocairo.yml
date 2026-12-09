@@ -1,4 +1,4 @@
-name: C/C++ CI Linux ARM Without Cairo Graphics
+name: C/C++ CI Windows ARM Without Cairo Graphics
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
     - name: Install
       run: choco install magicsplat-tcl-tk -y
     - name: Compile
-      run: python ./compile.py -n -t -c -v -w tclsh9.0
+      run: python ./compile.py -n -t -c -v
     - name: Upload
       uses: actions/upload-artifact@v4
       with:
