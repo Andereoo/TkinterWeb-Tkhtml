@@ -16,7 +16,7 @@ jobs:
     - name: Install
       run: choco install magicsplat-tcl-tk -y
     - name: Update WSL
-      run: wsl.exe --update
+      run: wsl.exe --install
     - name: Compile
       run: python ./compile.py -n -t -c -v
     - name: Upload
