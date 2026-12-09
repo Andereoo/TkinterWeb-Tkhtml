@@ -13,10 +13,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - name: Install
-      run: choco install magicsplat-tcl-tk -y
     - name: Update WSL
-      run: wsl.exe --install
+      run: wsl.exe --install && wsl.exe --update
+    - name: Install
+      run: sudo apt install -y tcl9.0-dev tk9.0-dev
     - name: Compile
       run: python ./compile.py -n -t -c -v
     - name: Upload
