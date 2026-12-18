@@ -19,6 +19,7 @@ jobs:
         with:
           msystem: CLANGARM64
           update: false
+          update-path: true
           install: >-
             make
             git
@@ -26,10 +27,6 @@ jobs:
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-clang
 
-      - name: Prepend MSYS2 bash to Windows PATH
-        shell: pwsh
-        run: echo "${{ steps.msys2.outputs.msys2-location }}\usr\bin" >> $env:GITHUB_PATH
-        
       - name: Build
         shell: msys2 {0}
         run: |
