@@ -27,6 +27,11 @@ jobs:
             mingw-w64-clang-aarch64-clang
 
       - name: Build
+        run: |
+          export PATH="/D/a/_temp/msys64/usr/bin:/D/a/_temp/msys64/clangarm64/bin:$PATH"
+          export PATH="$(cygpath -w /usr/bin);$(cygpath -w /clangarm64/bin):$PATH"
+          
+      - name: Build
         shell: msys2 {0}
         run: |
           export PATH="/D/a/_temp/msys64/usr/bin:/D/a/_temp/msys64/clangarm64/bin:$PATH"
