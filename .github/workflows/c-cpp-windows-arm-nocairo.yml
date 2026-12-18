@@ -25,6 +25,7 @@ jobs:
             mingw-w64-clang-aarch64-tk
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-clang
+            mingw-w64-clang-aarch64-gcc-compat
 
       - name: Build
         shell: msys2 {0}
