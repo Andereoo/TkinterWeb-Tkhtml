@@ -35,8 +35,8 @@ jobs:
           mkdir -p src && cd src
           curl -LO https://sourceforge.net
           curl -LO https://sourceforge.net
-          tar -xzf tcl9.0.1-src.tar.gz
-          tar -xzf tk9.0.1-src.tar.gz
+          tar -xzf tcl9.0.5-src.tar.gz
+          tar -xzf tk9.0.5-src.tar.gz
 
       - name: Compile Tcl 9
         shell: msys2 {0}
