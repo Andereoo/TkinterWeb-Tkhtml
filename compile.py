@@ -56,6 +56,7 @@ parser.add_argument('-s', '--silent', action='store_true', help='hide all output
 parser.add_argument('-i', '--install', action='store_true', help='install to the tkinterweb-tkhtml package')
 parser.add_argument('-c', '--disable-cairo', action='store_true', help='disable Cairo graphics support')
 parser.add_argument('-w', '--with-tclsh', help='the path to the tclsh interpreter to use when looking for Tcl/Tk releases')
+parser.add_argument('-b', '--with-bash', help='the path to the bash interpreter to use when running the configure script')
 args, configure_flags = parser.parse_known_args()
 
 mode = args.mode
@@ -66,6 +67,7 @@ silent = args.silent
 install = args.install
 disable_cairo = args.disable_cairo
 with_tclsh = args.with_tclsh
+with_bash = args.with_bash if args.with_bash else "bash"
 
 # Not very 'Pythonic', but works like a charm
 if silent:
@@ -406,12 +408,12 @@ elif (not os.path.exists(BUILD_PATH) and mode == "build") or mode == "configure"
 
         if override.upper() == "N":
             print()
-            run_command(["bash", "../configure", '--help'])
+            run_command([with_bash, "../configure", '--help'])
             flags += " " + input("Please enter desired flags seperated by a space: ") #I.e. CC="gcc" --pipe --shared CC="gcc -static-libgcc"  SHLIB_LD = gcc -static-libgcc -pipe -shared
             print(f"Running configure script with the flags {flags}", flush=True)
 
         try:
-            run_command(["bash", "../configure"] + shlex.split(flags) + configure_flags)
+            run_command([with_bash, "../configure"] + shlex.split(flags) + configure_flags)
             print("\nCompiling...", flush=True)
             make()
         except subprocess.CalledProcessError as error:
