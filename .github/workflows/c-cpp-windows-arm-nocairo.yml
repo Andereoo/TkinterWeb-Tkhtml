@@ -13,14 +13,18 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - name: Install WSL
-      run: wsl.exe --install -d Ubuntu
-    - name: Update WSL
-      run: wsl.exe --update
-    - name: Install
-      run: sudo apt install -y tcl9.0-dev tk9.0-dev
-    - name: Compile
-      run: python ./compile.py -n -t -c -v
+    
+    - name: Set up WSL
+      uses: Vampire/setup-wsl@v7
+      with:
+        distribution: Ubuntu-26.04
+
+    - name: Run commands inside WSL
+      shell: wsl-bash {0}
+      run: |
+        sudo apt install -y tcl9.0-dev tk9.0-dev
+        python ./compile.py -n -t -c -v
+        
     - name: Upload
       uses: actions/upload-artifact@v4
       with:
