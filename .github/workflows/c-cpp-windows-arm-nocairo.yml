@@ -19,7 +19,6 @@ jobs:
         with:
           msystem: CLANGARM64
           update: false
-          update-path: true
           install: >-
             make
             git
@@ -30,7 +29,7 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: |
-          python ./compile.py -n -t -c -v --with-bash=D:/a/_temp/msys64/clangarm64/bin/bash
+          python ./compile.py -n -t -c -v --with-bash="$(which bash)"
 
       - name: Upload
         uses: actions/upload-artifact@v4
