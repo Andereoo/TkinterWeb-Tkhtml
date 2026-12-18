@@ -18,7 +18,6 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: CLANGARM64
-          path-type: minimal
           update: false
           install: >-
             make
@@ -26,7 +25,11 @@ jobs:
             mingw-w64-clang-aarch64-tk
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-clang
-          
+
+      - name: Prepend MSYS2 bash to Windows PATH
+        shell: pwsh
+        run: echo "${{ steps.msys2.outputs.msys2-location }}\usr\bin" >> $env:GITHUB_PATH
+        
       - name: Build
         shell: msys2 {0}
         run: |
