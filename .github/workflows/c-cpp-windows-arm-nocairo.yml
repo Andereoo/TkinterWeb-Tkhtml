@@ -27,7 +27,7 @@ jobs:
             make
             git
             mingw-w64-clang-aarch64-tk
-            python
+            mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-clang
 
       - name: Verify compiler
