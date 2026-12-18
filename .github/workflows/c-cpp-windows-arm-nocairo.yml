@@ -14,7 +14,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Install WSL
-      run: wsl.exe --install
+      run: wsl.exe --install -d Ubuntu
     - name: Update WSL
       run: wsl.exe --update
     - name: Install
