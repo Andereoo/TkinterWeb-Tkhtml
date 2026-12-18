@@ -11,10 +11,6 @@ jobs:
 
     runs-on: windows-11-arm
 
-    defaults:
-      run:
-        shell: msys2 {0}
-
     steps:
       - uses: actions/checkout@v4
 
@@ -30,13 +26,8 @@ jobs:
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-clang
 
-      - name: Verify compiler
-        run: |
-          uname -m
-          clang --version
-          python --version
-
       - name: Build
+        shell: msys2 {0}
         run: |
           python ./compile.py -n -t -c -v
 
