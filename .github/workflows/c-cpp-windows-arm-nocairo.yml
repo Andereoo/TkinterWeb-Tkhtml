@@ -29,6 +29,7 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: |
+          export PATH="/clangarm64/bin:/usr/bin:$PATH"
           python ./compile.py -n -t -c -v
 
       - name: Upload
