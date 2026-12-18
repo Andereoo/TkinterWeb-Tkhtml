@@ -29,45 +29,29 @@ jobs:
             mingw-w64-clang-aarch64-clang
             mingw-w64-clang-aarch64-gcc-compat
 
-      - name: Download Tcl 9 and Tk 9 Sources
+      - name: Build Tcl and Tk 9
         shell: msys2 {0}
         run: |
-          mkdir -p src && cd src
-          curl -LO https://sourceforge.net
-          curl -LO https://sourceforge.net
-          tar -xzf tcl9.0.5-src.tar.gz
-          tar -xzf tk9.0.5-src.tar.gz
+          mkdir -p /c/tcltk9
+          cd /c
 
-      - name: Compile Tcl 9
-        shell: msys2 {0}
-        run: |
-          mkdir -p build/tcl install
-          INSTALL_DIR=$(realpath install)
-          cd build/tcl
-          ../../src/tcl9.0.1/win/configure \
-            --prefix="$INSTALL_DIR" \
-            --enable-64bit \
-            --enable-threads
-          make -j$(nproc)
+          git clone --depth 1 --branch core-9-0-branch https://github.com/tcltk/tcl.git
+          cd /c/tcl/win
+
+          ./configure --enable-64bit --enable-threads --prefix=/c/tcltk9
+          make -j$(nproc) binaries libraries
           make install
 
-      - name: Compile Tk 9
-        shell: msys2 {0}
-        run: |
-          mkdir -p build/tk
-          INSTALL_DIR=$(realpath install)
-          TCL_BUILD_DIR=$(realpath build/tcl)
-          cd build/tk
-          ../../src/tk9.0.1/win/configure \
-            --prefix="$INSTALL_DIR" \
-            --with-tcl="$TCL_BUILD_DIR" \
-            --enable-64bit \
-            --enable-threads
-          make -j$(nproc)
+          cd /c
+
+          git clone --depth 1 --branch core-9-0-branch https://github.com/tcltk/tk.git
+          cd /c/tk/win
+
+          ./configure --enable-64bit --enable-threads --with-tcl=/c/tcltk9/lib --prefix=/c/tcltk9
+          make -j$(nproc) binaries libraries
           make install
 
-
-      - name: Build
+      - name: Build Tkhtml
         shell: msys2 {0}
         run: |
           python ./compile.py -n -t -c -v --with-bash="$(which bash)" --with-tclsh=tclsh9.0
