@@ -22,15 +22,55 @@ jobs:
           install: >-
             make
             git
+            tar
+            curl
             mingw-w64-clang-aarch64-tk
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-clang
             mingw-w64-clang-aarch64-gcc-compat
 
+      - name: Download Tcl 9 and Tk 9 Sources
+        shell: msys2 {0}
+        run: |
+          mkdir -p src && cd src
+          curl -LO https://sourceforge.net
+          curl -LO https://sourceforge.net
+          tar -xzf tcl9.0.1-src.tar.gz
+          tar -xzf tk9.0.1-src.tar.gz
+
+      - name: Compile Tcl 9
+        shell: msys2 {0}
+        run: |
+          mkdir -p build/tcl install
+          INSTALL_DIR=$(realpath install)
+          cd build/tcl
+          ../../src/tcl9.0.1/win/configure \
+            --prefix="$INSTALL_DIR" \
+            --enable-64bit \
+            --enable-threads
+          make -j$(nproc)
+          make install
+
+      - name: Compile Tk 9
+        shell: msys2 {0}
+        run: |
+          mkdir -p build/tk
+          INSTALL_DIR=$(realpath install)
+          TCL_BUILD_DIR=$(realpath build/tcl)
+          cd build/tk
+          ../../src/tk9.0.1/win/configure \
+            --prefix="$INSTALL_DIR" \
+            --with-tcl="$TCL_BUILD_DIR" \
+            --enable-64bit \
+            --enable-threads
+          make -j$(nproc)
+          make install
+
+
       - name: Build
         shell: msys2 {0}
         run: |
-          python ./compile.py -n -t -c -v --with-bash="$(which bash)"
+          python ./compile.py -n -t -c -v --with-bash="$(which bash)" --with-tclsh=tclsh9.0
 
       - name: Upload
         uses: actions/upload-artifact@v4
