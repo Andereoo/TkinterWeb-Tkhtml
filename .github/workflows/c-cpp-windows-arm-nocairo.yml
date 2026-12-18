@@ -11,22 +11,36 @@ jobs:
 
     runs-on: windows-11-arm
 
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Set up WSL
-      uses: Vampire/setup-wsl@v7
-      with:
-        distribution: Ubuntu-26.04
+    defaults:
+      run:
+        shell: msys2 {0}
 
-    - name: Run commands inside WSL
-      shell: wsl-bash {0}
-      run: |
-        sudo apt install -y tcl9.0-dev tk9.0-dev
-        python ./compile.py -n -t -c -v
-        
-    - name: Upload
-      uses: actions/upload-artifact@v4
-      with:
-        name: code-coverage-report
-        path: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          update: true
+          install: >-
+            make
+            git
+            python
+            mingw-w64-clang-aarch64-clang
+
+      - name: Verify compiler
+        run: |
+          uname -m
+          clang --version
+          python --version
+
+      - name: Build
+        run: |
+          python ./compile.py -n -t -c -v
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-coverage-report
+          path: .
