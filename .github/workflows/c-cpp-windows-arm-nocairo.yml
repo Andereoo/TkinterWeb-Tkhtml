@@ -38,7 +38,7 @@ jobs:
           git clone --depth 1 --branch core-9-0-branch https://github.com/tcltk/tcl.git
           cd /c/tcl/win
 
-          ./configure --enable-64bit --enable-threads --prefix=/c/tcltk9
+          ./configure --enable-64bit=arm64 --enable-threads --prefix=/c/tcltk9
           make -j$(nproc) binaries libraries
           make install
 
@@ -47,7 +47,7 @@ jobs:
           git clone --depth 1 --branch core-9-0-branch https://github.com/tcltk/tk.git
           cd /c/tk/win
 
-          ./configure --enable-64bit --enable-threads --with-tcl=/c/tcltk9/lib --prefix=/c/tcltk9
+          ./configure --enable-64bit=arm64 --enable-threads --with-tcl=/c/tcltk9/lib --prefix=/c/tcltk9
           make -j$(nproc) binaries libraries
           make install
 
