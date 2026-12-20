@@ -55,7 +55,7 @@ jobs:
       - name: Build Tkhtml
         shell: msys2 {0}
         run: |
-          python ./compile.py -n -t -c -v --with-bash="$(which bash)" --with-tclsh=tclsh9.0
+          python ./compile.py -n -t -c -v --with-bash="$(which bash)" --with-tclsh=/c/tcltk9/bin/tclsh90.exe
 
       - name: Upload
         uses: actions/upload-artifact@v4
