@@ -21,6 +21,7 @@ jobs:
           update: false
           install: >-
             make
+            zip
             mingw-w64-clang-aarch64-git
             mingw-w64-clang-aarch64-curl
             mingw-w64-clang-aarch64-zlib
