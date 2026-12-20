@@ -22,7 +22,6 @@ jobs:
           install: >-
             mingw-w64-clang-aarch64-make
             mingw-w64-clang-aarch64-git
-            mingw-w64-clang-aarch64-tar
             mingw-w64-clang-aarch64-curl
             mingw-w64-clang-aarch64-zlib
             mingw-w64-clang-aarch64-tk
