@@ -20,10 +20,11 @@ jobs:
           msystem: CLANGARM64
           update: false
           install: >-
-            make
-            git
-            tar
-            curl
+            mingw-w64-clang-aarch64-make
+            mingw-w64-clang-aarch64-git
+            mingw-w64-clang-aarch64-tar
+            mingw-w64-clang-aarch64-curl
+            mingw-w64-clang-aarch64-zlib
             mingw-w64-clang-aarch64-tk
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-clang
