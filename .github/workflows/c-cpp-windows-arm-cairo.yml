@@ -25,16 +25,24 @@ jobs:
             mingw-w64-clang-aarch64-git
             mingw-w64-clang-aarch64-curl
             mingw-w64-clang-aarch64-zlib
-            mingw-w64-clang-x86_64-pkgconf
             mingw-w64-clang-aarch64-tk
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-x86_64-cairo
             mingw-w64-clang-aarch64-clang
+            mingw-w64-clang-x86_64-pkgconf
             mingw-w64-clang-aarch64-gcc-compat
+
+      - name: Check
+        shell: msys2 {0}
+        run: | 
+          pacman -Ql mingw-w64-clang-x86_64-cairo | grep cairo.h
 
       - name: Build Tkhtml
         shell: msys2 {0}
         run: |
+          export PKG_CONFIG_PATH=/clangarm64/lib/pkgconfig
+          export CFLAGS="-I/clangarm64/include"
+          export LDFLAGS="-L/clangarm64/lib"
           python ./compile.py --with-bash="$(which bash)" -n -t -v
 
       - name: Upload
