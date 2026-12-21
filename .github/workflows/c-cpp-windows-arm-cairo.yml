@@ -27,23 +27,37 @@ jobs:
             mingw-w64-clang-aarch64-zlib
             mingw-w64-clang-aarch64-tk
             mingw-w64-clang-aarch64-python
-            mingw-w64-clang-x86_64-cairo
+            mingw-w64-clang-aarch64-cairo
             mingw-w64-clang-aarch64-clang
-            mingw-w64-clang-x86_64-pkgconf
             mingw-w64-clang-aarch64-gcc-compat
 
-      - name: Check
+      - name: Build Tcl and Tk 9
         shell: msys2 {0}
-        run: | 
-          pacman -Ql mingw-w64-clang-x86_64-cairo | grep cairo.h
+        run: |
+          mkdir -p /c/tcltk9
+          cd /c
+
+          git clone --depth 1 --branch core-9-0-branch https://github.com/tcltk/tcl.git
+          cd /c/tcl/win
+
+          ./configure --enable-64bit=arm64 --enable-threads --prefix=/c/tcltk9
+          make -j$(nproc) binaries libraries
+          make install
+
+          cd /c
+
+          git clone --depth 1 --branch core-9-0-branch https://github.com/tcltk/tk.git
+          cd /c/tk/win
+
+          ./configure --enable-64bit=arm64 --enable-threads --with-tcl=/c/tcltk9/lib --prefix=/c/tcltk9
+          make -j$(nproc) binaries libraries
+          make install
 
       - name: Build Tkhtml
         shell: msys2 {0}
         run: |
-          export PKG_CONFIG_PATH=/clangarm64/lib/pkgconfig
-          export CFLAGS="-I/clangarm64/include"
-          export LDFLAGS="-L/clangarm64/lib"
-          python ./compile.py --with-bash="$(which bash)" -n -t -v
+          ./configure --with-system=windows --with-shlib-ld='gcc -static-libgcc -pipe -shared' --disable-errors --with-tcl=/c/tcltk9/lib --with-tclinclude=/c/tcltk9/include --with-tk=/c/tcltk9/lib --with-tkinclude=/c/tcltk9/include
+          make
 
       - name: Upload
         uses: actions/upload-artifact@v4
