@@ -52,16 +52,11 @@ jobs:
           make -j$(nproc) binaries libraries
           make install
 
-      - name: Update path
-        shell: msys2 {0}
-        run: |
-          echo "C:\tcltk9\bin" >> "$GITHUB_PATH"
-          echo "TCLLIBPATH=C:/tcltk9/lib" >> "$GITHUB_ENV"
-
       - name: Build Tkhtml
         shell: msys2 {0}
         run: |
-          python ./compile.py -n -t -c -v --with-bash="$(which bash)" --with-tclsh=/c/tcltk9/bin/tclsh90.exe
+          ./configure --with-system=windows --with-shlib-ld='gcc -static-libgcc -pipe -shared' --disable-cairo --disable-errors --with-tcl=/c/tcltk9/lib --with-tclinclude=/c/tcltk9/include --with-tk=/c/tcltk9/lib --with-tkinclude=/c/tcltk9/include
+          make
 
       - name: Upload
         uses: actions/upload-artifact@v4
