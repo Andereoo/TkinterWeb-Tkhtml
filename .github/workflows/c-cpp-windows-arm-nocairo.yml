@@ -52,6 +52,12 @@ jobs:
           make -j$(nproc) binaries libraries
           make install
 
+      - name: Update path
+        shell: msys2 {0}
+        run: |
+          echo "C:\tcltk9\bin" >> "$GITHUB_PATH"
+          echo "TCLLIBPATH=C:/tcltk9/lib" >> "$GITHUB_ENV"
+
       - name: Build Tkhtml
         shell: msys2 {0}
         run: |
