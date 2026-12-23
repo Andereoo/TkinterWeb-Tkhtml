@@ -56,7 +56,7 @@ jobs:
       - name: Build Tkhtml
         shell: msys2 {0}
         run: |
-          ./configure --with-system=windows --with-shlib-ld='gcc -static-libgcc -pipe -shared' --disable-errors --with-tcl=/c/tcltk9/lib --with-tclinclude=/c/tcltk9/include --with-tk=/c/tcltk9/lib --with-tkinclude=/c/tcltk9/include
+          ./configure --with-system=windows --with-shlib-ld='gcc -static-libgcc -pipe -shared' --disable-errors --with-tcl=/c/tcltk9/lib --with-tclinclude=/c/tcltk9/include --with-tk=/c/tcltk9/lib --with-tkinclude=/c/tcltk9/include CPPFLAGS="-I/c/tk/generic"
           make
 
       - name: Upload
